@@ -1,4 +1,4 @@
-import { App, getEnv } from "@elements/app";
+import { App, env } from "@elements/app";
 import config from "#config";
 import home from "#app/pages/home";
 import campaign from "#app/pages/campaign";
@@ -17,7 +17,7 @@ import unhandled from "#app/pages/errors/unhandled";
 import { stripeConfigured } from "#app/shared/stripe";
 
 // Production never runs without a key; development uses the test checkout.
-if (getEnv() === "production" && !stripeConfigured()) {
+if (env() === "production" && !stripeConfigured()) {
   throw new Error("STRIPE_SECRET_KEY is required in production.");
 }
 
