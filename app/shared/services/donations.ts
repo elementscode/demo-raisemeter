@@ -13,11 +13,11 @@ export interface Donation {
 // Rows arrive only from Stripe fulfillment, and the donationsNotify trigger
 // broadcasts each one on this channel, so no browser writes through a view.
 export let donations: LiveTable<Donation> = new LiveTable<Donation>({
-  select: ({ campaignId }) => sql<Donation>(`
+  select: ({ campaignId }) => sql`
     select id, campaignId, amountCents, donorName, message, createdAt
       from donations
      where campaignId = ${campaignId}
-  `),
+  `,
 
   insert: () => {
     throw new ForbiddenError();

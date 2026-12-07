@@ -1,4 +1,4 @@
-import { File, ForbiddenError, session, sql, tx, ValidationError } from "@elements/app";
+import { File, ForbiddenError, session, ValidationError, db } from "@elements/app";
 import { SendUpdateJob } from "#app/jobs/send-update";
 
 const COVER_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
@@ -31,9 +31,9 @@ export interface DonationRecord {
 export function requireOwnCampaign(campaignId: string): { id: string; slug: string; title: string; goalCents: number } {
   let userId = session.getOrThrow("userId");
 
-  let campaign = sql<{ id: string; slug: string; title: string; goalCents: number; organizerId: string }>(`
+  let campaign = db.query<{ id: string; slug: string; title: string; goalCents: number; organizerId: string }>`
     select id, slug, title, goalCents, organizerId from campaigns where id = ${campaignId}
-  `).firstOrThrow("That campaign does not exist.");
+  `.firstOrThrow("That campaign does not exist.");
 
   if (campaign.organizerId !== userId) {
     throw new ForbiddenError("That campaign belongs to another organizer.");
@@ -100,25 +100,25 @@ export function createCampaign(form: CampaignForm): string {
   let organizerId = session.getOrThrow("userId");
   let c = checkCampaign(form);
 
-  return tx(() => {
-    let image = sql<{ id: string }>(`
+  return db.tx(() => {
+    let image = db.query<{ id: string }>`
       insert into images (contentType, data) values (${form.cover.contentType}, ${form.cover.data}) returning id
-    `).firstOrThrow();
+    `.firstOrThrow();
 
     let base = slugify(c.title);
-    let taken = sql<{ slug: string }>(`
+    let taken = db.query<{ slug: string }>`
       select slug from campaigns where slug = ${base} or slug like ${base + "-%"}
-    `).all().map((r) => r.slug);
+    `.all().map((r) => r.slug);
 
     let slug = base;
     for (let n = 2; taken.includes(slug); n++) {
       slug = `${base}-${n}`;
     }
 
-    sql(`
+    db.query`
       insert into campaigns (organizerId, slug, title, summary, story, goalCents, coverImageId)
            values (${organizerId}, ${slug}, ${c.title}, ${c.summary}, ${c.story}, ${c.goalCents}, ${image.id})
-    `);
+    `;
 
     return slug;
   });
@@ -148,26 +148,26 @@ export function postUpdate(form: UpdateForm): number {
     throw new ValidationError(errors);
   }
 
-  return tx(() => {
-    let update = sql<{ id: string }>(`
+  return db.tx(() => {
+    let update = db.query<{ id: string }>`
       insert into updates (campaignId, title, body) values (${campaign.id}, ${title}, ${body}) returning id
-    `).firstOrThrow();
+    `.firstOrThrow();
 
     new SendUpdateJob({ updateId: update.id }).schedule();
 
-    return sql<{ n: number }>(`
+    return db.query<{ n: number }>`
       select count(distinct lower(email))::int as n from donations where campaignId = ${campaign.id}
-    `).firstOrThrow().n;
+    `.firstOrThrow().n;
   });
 }
 
 export function listDonationRecords(campaignId: string): DonationRecord[] {
-  return sql<DonationRecord>(`
+  return db.query<DonationRecord>`
     select id, createdAt, donorName, email, amountCents, message
       from donations
      where campaignId = ${campaignId}
      order by createdAt desc
-  `).all();
+  `.all();
 }
 
 function csvCell(value: string): string {

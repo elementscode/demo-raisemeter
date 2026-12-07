@@ -1,4 +1,4 @@
-import { getAppUrl, sql, tx, ValidationError } from "@elements/app";
+import { getAppUrl, ValidationError, db } from "@elements/app";
 import { stripe, testCheckout } from "#app/shared/stripe";
 import { ensureWebhook } from "#app/shared/stripe-webhook";
 import { SendReceiptJob } from "#app/jobs/send-receipt";
@@ -59,15 +59,15 @@ export function checkDonation(form: DonateForm): { amountCents: number; donorNam
 export async function startDonation(form: DonateForm): Promise<string> {
   let gift = checkDonation(form);
 
-  let campaign = sql<{ id: string; slug: string; title: string }>(`
+  let campaign = db.query<{ id: string; slug: string; title: string }>`
     select id, slug, title from campaigns where id = ${form.campaignId}
-  `).firstOrThrow("That campaign no longer exists.");
+  `.firstOrThrow("That campaign no longer exists.");
 
-  let pending = sql<{ id: string }>(`
+  let pending = db.query<{ id: string }>`
     insert into checkouts (campaignId, amountCents, donorName, message)
          values (${campaign.id}, ${gift.amountCents}, ${gift.donorName}, ${gift.message})
       returning id
-  `).firstOrThrow();
+  `.firstOrThrow();
 
   if (testCheckout()) {
     return `/checkout/test/${pending.id}`;
@@ -94,7 +94,7 @@ export async function startDonation(form: DonateForm): Promise<string> {
     cancel_url: `${getAppUrl()}/c/${campaign.slug}`,
   });
 
-  sql(`update checkouts set stripeSessionId = ${session.id} where id = ${pending.id}`);
+  db.query`update checkouts set stripeSessionId = ${session.id} where id = ${pending.id}`;
 
   return session.url!;
 }
@@ -112,11 +112,11 @@ export interface Fulfillment {
 export async function fulfillDonation(sessionId: string): Promise<Fulfillment | undefined> {
   let checkout = await stripe().checkout.sessions.retrieve(sessionId);
 
-  let row = sql<{ id: string; slug: string }>(`
+  let row = db.query<{ id: string; slug: string }>`
     select k.id, c.slug
       from checkouts k join campaigns c on c.id = k.campaignId
      where k.id = ${checkout.client_reference_id} and k.stripeSessionId = ${checkout.id}
-  `).first();
+  `.first();
 
   if (!row) {
     return undefined;
@@ -139,24 +139,24 @@ export async function fulfillDonation(sessionId: string): Promise<Fulfillment | 
  * one that records it.
  */
 export function recordPayment(sessionId: string, checkoutId: string, amountCents: number, email: string) {
-  tx(() => {
-    let claimed = sql<{ campaignId: string; donorName: string | null; message: string }>(`
+  db.tx(() => {
+    let claimed = db.query<{ campaignId: string; donorName: string | null; message: string }>`
       update checkouts
          set status = 'paid',
              stripeSessionId = coalesce(stripeSessionId, ${sessionId})
        where id = ${checkoutId} and status = 'pending'
       returning campaignId, donorName, message
-    `).first();
+    `.first();
 
     if (!claimed) {
       return;
     }
 
-    let donation = sql<{ id: string }>(`
+    let donation = db.query<{ id: string }>`
       insert into donations (campaignId, checkoutId, amountCents, donorName, message, email)
            values (${claimed.campaignId}, ${checkoutId}, ${amountCents}, ${claimed.donorName}, ${claimed.message}, ${email})
         returning id
-    `).firstOrThrow();
+    `.firstOrThrow();
 
     new SendReceiptJob({ donationId: donation.id }).schedule();
   });

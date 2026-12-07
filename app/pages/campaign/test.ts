@@ -1,4 +1,4 @@
-import { test, assert, equal, errorf, sql, NotFoundError } from "@elements/app";
+import { test, assert, equal, errorf, NotFoundError, db } from "@elements/app";
 import { getCampaign } from "#app/shared/services/campaigns";
 import { makeCampaign, makeDonation, makeOrganizer } from "#app/shared/fixtures";
 
@@ -15,8 +15,8 @@ test("campaign", () => {
   test("updates are newest first and rendered", () => {
     let org = makeOrganizer();
     let c = makeCampaign(org.id, "garden");
-    sql(`insert into updates (campaignId, title, body, createdAt) values (${c.id}, 'Old', 'first', now() - interval '2 days')`);
-    sql(`insert into updates (campaignId, title, body) values (${c.id}, 'New', '**second**')`);
+    db.query`insert into updates (campaignId, title, body, createdAt) values (${c.id}, 'Old', 'first', now() - interval '2 days')`;
+    db.query`insert into updates (campaignId, title, body) values (${c.id}, 'New', '**second**')`;
 
     let detail = getCampaign(c.slug);
     equal(detail.updates.map((u) => u.title), ["New", "Old"]);
@@ -28,6 +28,6 @@ test("campaign", () => {
     let c = makeCampaign(org.id, "garden");
     makeDonation(c.id, 500, "a@example.com", "Ada", "x".repeat(9000));
 
-    equal(sql<{ n: number }>(`select count(*)::int as n from donations where campaignId = ${c.id}`).firstOrThrow().n, 1);
+    equal(db.query<{ n: number }>`select count(*)::int as n from donations where campaignId = ${c.id}`.firstOrThrow().n, 1);
   });
 });

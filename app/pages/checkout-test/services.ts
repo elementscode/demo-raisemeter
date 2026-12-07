@@ -1,4 +1,4 @@
-import { ForbiddenError, sql, ValidationError } from "@elements/app";
+import { ForbiddenError, ValidationError, db } from "@elements/app";
 import { coverUrl, CoverSource } from "#app/shared/covers";
 import { recordPayment } from "#app/shared/services/checkout";
 import { testCheckout } from "#app/shared/stripe";
@@ -17,7 +17,7 @@ export interface TestCheckout {
 
 /** The pending gift the test checkout stands in for Stripe on. */
 export function getTestCheckout(checkoutId: string): TestCheckout | undefined {
-  let row = sql<Omit<TestCheckout, "coverUrl"> & CoverSource>(`
+  let row = db.query<Omit<TestCheckout, "coverUrl"> & CoverSource>`
     select k.id, k.amountCents, k.donorName, k.message, k.status,
            c.title as campaignTitle, c.slug as campaignSlug, u.name as organizerName,
            c.coverAsset, c.coverImageId, i.hash as coverHash
@@ -26,7 +26,7 @@ export function getTestCheckout(checkoutId: string): TestCheckout | undefined {
       join users u on u.id = c.organizerId
       left join images i on i.id = c.coverImageId
      where k.id = ${checkoutId}
-  `).first();
+  `.first();
 
   if (!row) {
     return undefined;
@@ -68,11 +68,11 @@ export function payTestCheckout(checkoutId: string, email: string): string {
   }
 
   // The amount comes from the pending row, never from the browser.
-  let checkout = sql<{ id: string; amountCents: number; slug: string }>(`
+  let checkout = db.query<{ id: string; amountCents: number; slug: string }>`
     select k.id, k.amountCents, c.slug
       from checkouts k join campaigns c on c.id = k.campaignId
      where k.id = ${checkoutId} and k.status = 'pending'
-  `).firstOrThrow("This donation was already paid or no longer exists.");
+  `.firstOrThrow("This donation was already paid or no longer exists.");
 
   recordPayment(`test_${checkout.id}`, checkout.id, checkout.amountCents, address);
 

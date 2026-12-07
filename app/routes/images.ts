@@ -1,11 +1,11 @@
-import { Request, Response, sql } from "@elements/app";
+import { Request, Response, db } from "@elements/app";
 
 const INLINE = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
 export default function serveImage(req: Request, res: Response) {
-  let img = sql<{ contentType: string; hash: string; data: Buffer }>(`
+  let img = db.query<{ contentType: string; hash: string; data: Buffer }>`
     select contentType, hash, data from images where id = ${req.params.id}
-  `).firstOrThrow();
+  `.firstOrThrow();
 
   if (req.params.hash !== img.hash) {
     res.status(404);

@@ -1,4 +1,4 @@
-import { sql } from "@elements/app";
+import { sql, db } from "@elements/app";
 import { coverUrl, CoverSource } from "#app/shared/covers";
 import { renderMarkdown } from "#app/shared/markdown";
 
@@ -45,7 +45,7 @@ function toCard(row: CampaignRow): CampaignCard {
   };
 }
 
-const CARD_SELECT = sql.raw(`
+const CARD_SELECT = sql`
   select c.id, c.slug, c.title, c.summary, c.goalCents, c.featured, c.createdAt,
          c.coverAsset, c.coverImageId, i.hash as coverHash,
          u.name as organizerName,
@@ -59,14 +59,14 @@ const CARD_SELECT = sql.raw(`
         from donations d
        where d.campaignId = c.id
     ) t on true
-`);
+`;
 
 export function listCampaigns(): CampaignCard[] {
-  return sql<CampaignRow>(`${CARD_SELECT} order by c.featured desc, c.createdAt desc`).all().map(toCard);
+  return db.query<CampaignRow>`${CARD_SELECT} order by c.featured desc, c.createdAt desc`.all().map(toCard);
 }
 
 export function listOrganizerCampaigns(organizerId: string): CampaignCard[] {
-  return sql<CampaignRow>(`${CARD_SELECT} where c.organizerId = ${organizerId} order by c.createdAt desc`).all().map(toCard);
+  return db.query<CampaignRow>`${CARD_SELECT} where c.organizerId = ${organizerId} order by c.createdAt desc`.all().map(toCard);
 }
 
 /** @rpc */
@@ -79,11 +79,11 @@ export function searchCampaigns(query: string): CampaignCard[] {
 
   let pattern = `%${q.replace(/[\\%_]/g, (m) => "\\" + m)}%`;
 
-  return sql<CampaignRow>(`
+  return db.query<CampaignRow>`
     ${CARD_SELECT}
     where c.title ilike ${pattern} or c.summary ilike ${pattern} or c.story ilike ${pattern} or u.name ilike ${pattern}
     order by c.featured desc, c.createdAt desc
-  `).all().map(toCard);
+  `.all().map(toCard);
 }
 
 export interface CampaignUpdate {
@@ -108,7 +108,7 @@ export interface CampaignDetail {
 }
 
 export function getCampaign(slug: string): CampaignDetail {
-  let row = sql<CoverSource & { id: string; slug: string; title: string; summary: string; story: string; goalCents: number; organizerId: string; organizerName: string; createdAt: Date }>(`
+  let row = db.query<CoverSource & { id: string; slug: string; title: string; summary: string; story: string; goalCents: number; organizerId: string; organizerName: string; createdAt: Date }>`
     select c.id, c.slug, c.title, c.summary, c.story, c.goalCents, c.createdAt,
            c.coverAsset, c.coverImageId, i.hash as coverHash,
            c.organizerId, u.name as organizerName
@@ -116,11 +116,11 @@ export function getCampaign(slug: string): CampaignDetail {
       join users u on u.id = c.organizerId
       left join images i on i.id = c.coverImageId
      where c.slug = ${slug}
-  `).firstOrThrow("That campaign does not exist.");
+  `.firstOrThrow("That campaign does not exist.");
 
-  let updates = sql<{ id: string; title: string; body: string; createdAt: Date }>(`
+  let updates = db.query<{ id: string; title: string; body: string; createdAt: Date }>`
     select id, title, body, createdAt from updates where campaignId = ${row.id} order by createdAt desc
-  `).all();
+  `.all();
 
   return {
     id: row.id,

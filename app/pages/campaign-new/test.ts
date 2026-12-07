@@ -1,4 +1,4 @@
-import { test, assert, equal, errorf, session, sql, File, ValidationError } from "@elements/app";
+import { test, assert, equal, errorf, session, File, ValidationError, db } from "@elements/app";
 import { createCampaign, CampaignForm } from "#app/shared/services/organizer";
 import { makeOrganizer } from "#app/shared/fixtures";
 
@@ -27,9 +27,9 @@ test("campaign-new", () => {
     equal(createCampaign(form()), "paint-the-mural");
     equal(createCampaign(form()), "paint-the-mural-2");
 
-    let row = sql<{ goalCents: number; hasCover: boolean }>(`
+    let row = db.query<{ goalCents: number; hasCover: boolean }>`
       select goalCents, coverImageId is not null as hasCover from campaigns where organizerId = ${org.id} and slug = 'paint-the-mural'
-    `).firstOrThrow();
+    `.firstOrThrow();
     equal(row.goalCents, 250000);
     assert(row.hasCover);
   });
@@ -47,7 +47,7 @@ test("campaign-new", () => {
   });
 
   test("requires a signed-in organizer", () => {
-    let count = () => sql<{ n: number }>(`select count(*)::int as n from campaigns where title = 'Paint the mural'`).firstOrThrow().n;
+    let count = () => db.query<{ n: number }>`select count(*)::int as n from campaigns where title = 'Paint the mural'`.firstOrThrow().n;
     let before = count();
 
     try {

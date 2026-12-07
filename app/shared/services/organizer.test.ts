@@ -1,4 +1,4 @@
-import { test, assert, equal, errorf, session, sql, ForbiddenError } from "@elements/app";
+import { test, assert, equal, errorf, session, ForbiddenError, db } from "@elements/app";
 import { donationsCsv, postUpdate, requireOwnCampaign, slugify } from "./organizer";
 import { makeCampaign, makeDonation, makeOrganizer } from "#app/shared/fixtures";
 
@@ -51,6 +51,6 @@ test("organizer access", () => {
     let recipients = postUpdate({ campaignId: garden.id, title: "Frame is up", body: "Thanks!" });
 
     equal(recipients, 2);
-    equal(sql<{ n: number }>(`select count(*)::int as n from updates where campaignId = ${garden.id}`).firstOrThrow().n, 1);
+    equal(db.query<{ n: number }>`select count(*)::int as n from updates where campaignId = ${garden.id}`.firstOrThrow().n, 1);
   });
 });

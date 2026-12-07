@@ -1,4 +1,4 @@
-import { test, assert, equal, errorf, sql, ForbiddenError, ValidationError } from "@elements/app";
+import { test, assert, equal, errorf, ForbiddenError, ValidationError, db } from "@elements/app";
 import { recordPayment, startDonation } from "#app/shared/services/checkout";
 import { testCheckout } from "#app/shared/stripe";
 import { makeCampaign, makeOrganizer } from "#app/shared/fixtures";
@@ -15,9 +15,9 @@ function checkoutId(url: string): string {
 }
 
 function receiptJobs(donationId: string): number {
-  return sql<{ n: number }>(`
+  return db.query<{ n: number }>`
     select count(*)::int as n from elements.jobs where fields->>'donationId' = ${donationId}
-  `).firstOrThrow().n;
+  `.firstOrThrow().n;
 }
 
 // Tests run against the development config. With a Stripe key in
@@ -27,19 +27,19 @@ test("checkout-test", () => {
   test("recordPayment records a gift once, with its receipt", () => {
     let org = makeOrganizer();
     let c = makeCampaign(org.id, "garden");
-    let id = sql<{ id: string }>(`
+    let id = db.query<{ id: string }>`
       insert into checkouts (campaignId, amountCents, donorName, message)
            values (${c.id}, 2500, 'Ada', 'Hi') returning id
-    `).firstOrThrow().id;
+    `.firstOrThrow().id;
 
     // stripeSessionId is unique, and other test files run at the same time.
     let sessionId = `cs_${crypto.randomUUID()}`;
     recordPayment(sessionId, id, 2500, "ada@example.com");
     recordPayment(sessionId, id, 2500, "ada@example.com");
 
-    let donations = sql<{ id: string; amountCents: number; donorName: string }>(`
+    let donations = db.query<{ id: string; amountCents: number; donorName: string }>`
       select id, amountCents, donorName from donations where checkoutId = ${id}
-    `).all();
+    `.all();
     equal(donations.length, 1);
     equal(donations[0].donorName, "Ada");
     equal(receiptJobs(donations[0].id), 1);
@@ -72,15 +72,15 @@ test("checkout-test", () => {
 
     equal(payTestCheckout(id, " Ada@Example.com "), c.slug);
 
-    let checkout = sql<{ status: string; stripeSessionId: string }>(`
+    let checkout = db.query<{ status: string; stripeSessionId: string }>`
       select status, stripeSessionId from checkouts where id = ${id}
-    `).firstOrThrow();
+    `.firstOrThrow();
     equal(checkout.status, "paid");
     equal(checkout.stripeSessionId, `test_${id}`);
 
-    let donation = sql<{ id: string; amountCents: number; donorName: string; message: string; email: string }>(`
+    let donation = db.query<{ id: string; amountCents: number; donorName: string; message: string; email: string }>`
       select id, amountCents, donorName, message, email from donations where checkoutId = ${id}
-    `).firstOrThrow();
+    `.firstOrThrow();
     equal(donation.amountCents, 4000);
     equal(donation.donorName, "Ada");
     equal(donation.message, "Grow on");
@@ -104,7 +104,7 @@ test("checkout-test", () => {
       assert(/already paid/.test(err.message), `unexpected error: ${err.message}`);
     }
 
-    equal(sql<{ n: number }>(`select count(*)::int as n from donations where checkoutId = ${id}`).firstOrThrow().n, 1);
+    equal(db.query<{ n: number }>`select count(*)::int as n from donations where checkoutId = ${id}`.firstOrThrow().n, 1);
   });
 
   test("needs an email for the receipt", async () => {
