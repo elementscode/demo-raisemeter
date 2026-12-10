@@ -1,12 +1,10 @@
 ![Fundraising campaigns with card donations, built by Claude Code on Elements: a campaign page for a community garden greenhouse with its cover photo, a progress bar at 93% of the goal, the donor count, and a live wall of recent donations with messages.](https://elements.dev/demos/01a0f443-f318-7f44-aa1b-ecda51aa76f5/poster?v=78cc5d0cc062)
 
-# Fundraising campaigns with card donations, built by Claude Code on Elements
+# Build your own fundraising site
 
-> Raisemeter is a full-stack app built with Claude Code on Elements.
+This repo is a finished fundraising site, built by Claude Code on Elements. One command runs your own copy. Use the app as it is, or ask Claude Code for the changes you want.
 
-Campaigns with a story, cover photo and live progress bar, card donations on a donor wall, emailed receipts, and updates to donors.
-
-Use this demo as inspiration, or as the starting point for your own app. Your agent creates a new app with this one as the scaffold, and you prompt it to add whatever features you want. The [demo page](https://elements.dev/demos/01a0f443-f318-7f44-aa1b-ecda51aa76f5) has the prompt that built this app.
+Campaigns with a story, cover photo and live progress bar, card donations on a donor wall, emailed receipts, and updates to donors. The [demo page](https://elements.dev/demos/01a0f443-f318-7f44-aa1b-ecda51aa76f5) has the prompt that built this app. The source is MIT licensed.
 
 ## Run it on your machine
 
